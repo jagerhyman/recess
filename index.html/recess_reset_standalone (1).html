@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recess Reset Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    
+    <script>
+        const { useState, useEffect } = React;
+        const e = React.createElement;
+
+        // Simple localStorage wrapper to simulate window.storage API
+        const storage = {
+            get: (key, shared = false) => {
+                const data = localStorage.getItem(shared ? `shared_${key}` : key);
+                return data ? { value: data, key, shared } : null;
+            },
+            set: (key, value, shared = false) => {
+                localStorage.setItem(shared ? `shared_${key}` : key, value);
+                return { value, key, shared };
+            },
+            delete: (key, shared = false) => {
+                localStorage.removeItem(shared ? `shared_${key}` : key);
+                return { key, deleted: true, shared };
+            }
+        };
+
+        // Icons as SVG components
+        const Icon = ({ name, className = "w-6 h-6" }) => {
+            const icons = {
+                trophy: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>',
+                calendar: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>',
+                trending: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>',
+                check: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+                users: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>',
+                award: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>',
+                dumbbell: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>',
+                footprints: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>',
+                drumstick: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+                salad: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>',
+                droplets: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>',
+                moon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>',
+                wine: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>',
+                cake: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.701 2.701 0 00-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9v-2a2 2 0 00-2-2H8a2 2 0 00-2 2v2h12z"/>'
+            };
+            
+            return e('svg', {
+                className,
+                fill: 'none',
+                stroke: 'currentColor',
+                viewBox: '0 0 24 24',
+                dangerouslySetInnerHTML: { __html: icons[name] || '' }
+            });
+        };
+
+        function App() {
+            const [user, setUser] = useState(null);
+            const [entries, setEntries] = useState([]);
+            const [allParticipants, setAllParticipants] = useState([]);
+            const [showForm, setShowForm] = useState(false);
+            const [view, setView] = useState('dashboard');
+            const [loading, setLoading] = useState(true);
+            const [formData, setFormData] = useState({
+                date: new Date().toISOString().split('T')[0],
+                workout: false,
+                steps10k: false,
+                protein: false,
+                veggies: false,
+                water: false,
+                sleep7plus: false,
+                noAlcohol: false,
+                noDessert: false,
+            });
+
+            useEffect(() => {
+                loadData();
+            }, []);
+
+            const loadData = async () => {
+                setLoading(true);
+                try {
+                    const userResult = storage.get('recess_user');
+                    if (userResult) {
+                        const userData = JSON.parse(userResult.value);
+                        setUser(userData);
+                        await loadUserEntries(userData.name);
+                    }
+                    await loadLeaderboard();
+                } catch (error) {
+                    console.log('No existing data found');
+                }
+                setLoading(false);
+            };
+
+            const loadUserEntries = async (userName) => {
+                try {
+                    const entriesResult = storage.get(`entries_${userName}`, true);
+                    if (entriesResult) {
+                        setEntries(JSON.parse(entriesResult.value));
+                    }
+                } catch (error) {
+                    setEntries([]);
+                }
+            };
+
+            const loadLeaderboard = async () => {
+                try {
+                    const participantsResult = storage.get('participants_list', true);
+                    if (participantsResult) {
+                        const participantNames = JSON.parse(participantsResult.value);
+                        const participantData = [];
+
+                        for (const name of participantNames) {
+                            try {
+                                const entriesResult = storage.get(`entries_${name}`, true);
+                                if (entriesResult) {
+                                    const userEntries = JSON.parse(entriesResult.value);
+                                    const totalPoints = userEntries.reduce((sum, entry) => sum + entry.points, 0);
+                                    participantData.push({
+                                        name,
+                                        totalPoints,
+                                        daysLogged: userEntries.length,
+                                        avgPoints: userEntries.length > 0 ? (totalPoints / userEntries.length).toFixed(1) : 0,
+                                        lastEntry: userEntries.length > 0 ? userEntries[0].date : null
+                                    });
+                                }
+                            } catch (error) {
+                                console.log(`Could not load data for ${name}`);
+                            }
+                        }
+
+                        participantData.sort((a, b) => b.totalPoints - a.totalPoints);
+                        setAllParticipants(participantData);
+                    }
+                } catch (error) {
+                    console.log('No participants found yet');
+                }
+            };
+
+            const handleLogin = async (name) => {
+                const userData = { name };
+                storage.set('recess_user', JSON.stringify(userData));
+                
+                try {
+                    const participantsResult = storage.get('participants_list', true);
+                    let participants = [];
+                    if (participantsResult) {
+                        participants = JSON.parse(participantsResult.value);
+                    }
+                    if (!participants.includes(name)) {
+                        participants.push(name);
+                        storage.set('participants_list', JSON.stringify(participants), true);
+                    }
+                } catch (error) {
+                    storage.set('participants_list', JSON.stringify([name]), true);
+                }
+                
+                setUser(userData);
+                await loadUserEntries(name);
+                await loadLeaderboard();
+            };
+
+            const handleLogout = async () => {
+                storage.delete('recess_user');
+                setUser(null);
+                setEntries([]);
+            };
+
+            const calculatePoints = (entry) => {
+                let points = 0;
+                if (entry.workout) points += 2;
+                if (entry.steps10k) points += 1;
+                if (entry.protein) points += 1;
+                if (entry.veggies) points += 1;
+                if (entry.water) points += 1;
+                if (entry.sleep7plus) points += 1;
+                if (entry.noAlcohol) points += 1;
+                if (entry.noDessert) points += 1;
+                return points;
+            };
+
+            const handleSubmit = async () => {
+                if (!formData.date) return;
+                
+                const newEntry = {
+                    ...formData,
+                    points: calculatePoints(formData),
+                    timestamp: new Date().toISOString(),
+                };
+
+                const updatedEntries = [...entries.filter(e => e.date !== formData.date), newEntry];
+                updatedEntries.sort((a, b) => new Date(b.date) - new Date(a.date));
+                
+                storage.set(`entries_${user.name}`, JSON.stringify(updatedEntries), true);
+                setEntries(updatedEntries);
+                setShowForm(false);
+                await loadLeaderboard();
+                
+                setFormData({
+                    date: new Date().toISOString().split('T')[0],
+                    workout: false,
+                    steps10k: false,
+                    protein: false,
+                    veggies: false,
+                    water: false,
+                    sleep7plus: false,
+                    noAlcohol: false,
+                    noDessert: false,
+                });
+            };
+
+            const totalPoints = entries.reduce((sum, entry) => sum + entry.points, 0);
+            const daysLogged = entries.length;
+            const avgPointsPerDay = daysLogged > 0 ? (totalPoints / daysLogged).toFixed(1) : 0;
+            const userRank = allParticipants.findIndex(p => p.name === user?.name) + 1;
+
+            if (loading) {
+                return e('div', { className: 'min-h-screen flex items-center justify-center' },
+                    e('div', { className: 'text-white text-xl' }, 'Loading...')
+                );
+            }
+
+            // Login screen
+            if (!user) {
+                let nameInput;
+                return e('div', { className: 'min-h-screen flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-slate-800 rounded-2xl shadow-2xl p-8 max-w-md w-full border border-slate-700' },
+                        e('div', { className: 'text-center mb-8' },
+                            e(Icon, { name: 'trophy', className: 'w-16 h-16 mx-auto mb-4 text-orange-500' }),
+                            e('h1', { className: 'text-3xl font-bold text-white mb-2' }, 'Recess Reset'),
+                            e('p', { className: 'text-slate-300' }, '6-Week Challenge Tracker')
+                        ),
+                        e('div', { className: 'space-y-4' },
+                            e('input', {
+                                ref: (el) => nameInput = el,
+                                type: 'text',
+                                placeholder: 'Enter your name',
+                                className: 'w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500',
+                                onKeyPress: (e) => {
+                                    if (e.key === 'Enter' && e.target.value.trim()) {
+                                        handleLogin(e.target.value.trim());
+                                    }
+                                }
+                            }),
+                            e('button', {
+                                onClick: () => {
+                                    if (nameInput && nameInput.value.trim()) {
+                                        handleLogin(nameInput.value.trim());
+                                    }
+                                },
+                                className: 'w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg transition-colors'
+                            }, 'Start Tracking')
+                        ),
+                        e('div', { className: 'mt-8 pt-6 border-t border-slate-700 text-sm text-slate-400' },
+                            e('p', { className: 'mb-2' },
+                                e('strong', { className: 'text-white' }, 'Goal: '),
+                                'Hit 1,000 points for limited-edition Recess hat'
+                            ),
+                            e('p', null,
+                                e('strong', { className: 'text-white' }, 'Top Tier: '),
+                                '1,200 points earns Recess drinkware'
+                            )
+                        ),
+                        allParticipants.length > 0 && e('div', { className: 'mt-6 pt-6 border-t border-slate-700' },
+                            e('p', { className: 'text-slate-400 text-sm flex items-center gap-2' },
+                                e(Icon, { name: 'users', className: 'w-4 h-4' }),
+                                `${allParticipants.length} participants already tracking`
+                            )
+                        )
+                    )
+                );
+            }
+
+            // Form view
+            if (showForm) {
+                const activities = [
+                    { key: 'workout', icon: 'dumbbell', label: 'Recess Workout (2 pts)', color: 'orange' },
+                    { key: 'steps10k', icon: 'footprints', label: '10,000+ Steps (1 pt)', color: 'blue' },
+                    { key: 'protein', icon: 'drumstick', label: 'Protein Target Hit (1 pt)', color: 'amber' },
+                    { key: 'veggies', icon: 'salad', label: '3+ Servings Veggies (1 pt)', color: 'green' },
+                    { key: 'water', icon: 'droplets', label: '64+ oz Water (1 pt)', color: 'cyan' },
+                    { key: 'sleep7plus', icon: 'moon', label: '7+ Hours Sleep (1 pt)', color: 'purple' },
+                    { key: 'noAlcohol', icon: 'wine', label: 'No Alcohol (1 pt)', color: 'red' },
+                    { key: 'noDessert', icon: 'cake', label: 'No Dessert (1 pt)', color: 'pink' }
+                ];
+
+                return e('div', { className: 'min-h-screen p-4 py-8' },
+                    e('div', { className: 'max-w-2xl mx-auto' },
+                        e('div', { className: 'bg-slate-800 rounded-2xl shadow-2xl p-6 border border-slate-700' },
+                            e('div', { className: 'flex justify-between items-center mb-6' },
+                                e('h2', { className: 'text-2xl font-bold text-white' }, 'Log Daily Activity'),
+                                e('button', {
+                                    onClick: () => setShowForm(false),
+                                    className: 'text-slate-400 hover:text-white'
+                                }, '✕')
+                            ),
+                            e('div', { className: 'space-y-4' },
+                                e('div', null,
+                                    e('label', { className: 'block text-slate-300 mb-2 font-medium' }, 'Date'),
+                                    e('input', {
+                                        type: 'date',
+                                        value: formData.date,
+                                        onChange: (e) => setFormData({ ...formData, date: e.target.value }),
+                                        className: 'w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-orange-500'
+                                    })
+                                ),
+                                e('div', { className: 'space-y-3' },
+                                    ...activities.map(activity =>
+                                        e('label', {
+                                            key: activity.key,
+                                            className: 'flex items-center p-4 bg-slate-700 rounded-lg cursor-pointer hover:bg-slate-600 transition-colors'
+                                        },
+                                            e('input', {
+                                                type: 'checkbox',
+                                                checked: formData[activity.key],
+                                                onChange: (e) => setFormData({ ...formData, [activity.key]: e.target.checked }),
+                                                className: 'w-5 h-5 text-orange-500 rounded focus:ring-orange-500'
+                                            }),
+                                            e(Icon, { name: activity.icon, className: `w-5 h-5 text-${activity.color}-400 ml-3 mr-2` }),
+                                            e('span', { className: 'text-white font-medium' }, activity.label)
+                                        )
+                                    )
+                                ),
+                                e('div', { className: 'pt-4' },
+                                    e('div', { className: 'text-center mb-4' },
+                                        e('span', { className: 'text-slate-300' }, "Today's Points: "),
+                                        e('span', { className: 'text-2xl font-bold text-orange-500' }, calculatePoints(formData))
+                                    ),
+                                    e('button', {
+                                        onClick: handleSubmit,
+                                        className: 'w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg transition-colors'
+                                    }, 'Save Entry')
+                                )
+                            )
+                        )
+                    )
+                );
+            }
+
+            // Leaderboard view
+            if (view === 'leaderboard') {
+                return e('div', { className: 'min-h-screen p-4 py-8' },
+                    e('div', { className: 'max-w-4xl mx-auto' },
+                        e('div', { className: 'flex justify-between items-center mb-6' },
+                            e('div', null,
+                                e('h1', { className: 'text-3xl font-bold text-white flex items-center gap-3' },
+                                    e(Icon, { name: 'trophy', className: 'w-8 h-8 text-orange-500' }),
+                                    'Leaderboard'
+                                ),
+                                e('p', { className: 'text-slate-300' }, 'All participants ranked by total points')
+                            ),
+                            e('button', {
+                                onClick: () => setView('dashboard'),
+                                className: 'text-slate-400 hover:text-white text-sm bg-slate-800 px-4 py-2 rounded-lg'
+                            }, '← Back')
+                        ),
+                        e('div', { className: 'bg-slate-800 rounded-xl border border-slate-700 overflow-hidden mb-6' },
+                            e('div', { className: 'divide-y divide-slate-700' },
+                                ...allParticipants.map((participant, idx) =>
+                                    e('div', {
+                                        key: participant.name,
+                                        className: `p-4 ${participant.name === user.name ? 'bg-orange-500/10 border-l-4 border-orange-500' : 'hover:bg-slate-700/50'} transition-colors`
+                                    },
+                                        e('div', { className: 'flex items-center justify-between' },
+                                            e('div', { className: 'flex items-center gap-4' },
+                                                e('div', { className: 'flex items-center justify-center w-12 h-12 rounded-full bg-slate-700' },
+                                                    idx < 3 ? e(Icon, { name: 'award', className: `w-6 h-6 ${idx === 0 ? 'text-yellow-400' : idx === 1 ? 'text-slate-400' : 'text-amber-600'}` })
+                                                    : e('span', { className: 'text-slate-400 font-bold' }, `#${idx + 1}`)
+                                                ),
+                                                e('div', null,
+                                                    e('p', { className: 'text-white font-semibold flex items-center gap-2' },
+                                                        participant.name,
+                                                        participant.name === user.name && e('span', { className: 'text-xs px-2 py-1 bg-orange-500 text-white rounded' }, 'You')
+                                                    ),
+                                                    e('p', { className: 'text-slate-400 text-sm' },
+                                                        `${participant.daysLogged} days • ${participant.avgPoints} avg/day`
+                                                    )
+                                                )
+                                            ),
+                                            e('div', { className: 'text-right' },
+                                                e('p', { className: 'text-3xl font-bold text-orange-500' }, participant.totalPoints),
+                                                e('p', { className: 'text-slate-400 text-xs' }, 'points')
+                                            )
+                                        ),
+                                        participant.totalPoints >= 1200 && e('div', { className: 'mt-3 text-sm text-green-400 flex items-center gap-2' },
+                                            '🥤 Earned Recess drinkware!'
+                                        ),
+                                        participant.totalPoints >= 1000 && participant.totalPoints < 1200 && e('div', { className: 'mt-3 text-sm text-blue-400 flex items-center gap-2' },
+                                            '🧢 Earned Recess hat!'
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                );
+            }
+
+            // Dashboard view
+            return e('div', { className: 'min-h-screen p-4 py-8' },
+                e('div', { className: 'max-w-4xl mx-auto' },
+                    e('div', { className: 'flex justify-between items-center mb-6' },
+                        e('div', null,
+                            e('h1', { className: 'text-3xl font-bold text-white' }, 'Recess Reset'),
+                            e('p', { className: 'text-slate-300' }, `Welcome back, ${user.name}`)
+                        ),
+                        e('button', {
+                            onClick: handleLogout,
+                            className: 'text-slate-400 hover:text-white text-sm'
+                        }, 'Logout')
+                    ),
+                    e('div', { className: 'grid grid-cols-1 md:grid-cols-4 gap-4 mb-6' },
+                        e('div', { className: 'bg-slate-800 rounded-xl p-6 border border-slate-700' },
+                            e('div', { className: 'flex items-center justify-between' },
+                                e('div', null,
+                                    e('p', { className: 'text-slate-400 text-sm mb-1' }, 'Total Points'),
+                                    e('p', { className: 'text-3xl font-bold text-orange-500' }, totalPoints)
+                                ),
+                                e(Icon, { name: 'trophy', className: 'w-10 h-10 text-orange-500 opacity-50' })
+                            ),
+                            e('div', { className: 'mt-4 h-2 bg-slate-700 rounded-full overflow-hidden' },
+                                e('div', {
+                                
